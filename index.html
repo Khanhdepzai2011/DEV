@@ -1,9 +1,46 @@
-<!DOCTYPE html>
+import os, glob, base64, shutil
+from PIL import Image, ImageDraw
+
+print("CWD files:", os.listdir("."))
+
+found_img = None
+for candidate in ["image_52e5c6.png", "image_52e5c6"] + glob.glob("*.*"):
+    if os.path.isfile(candidate) and candidate.lower().endswith((".png", ".jpg", ".jpeg", ".webp")):
+        found_img = candidate
+        break
+
+os.makedirs("pho_hoi_an_coffee_app/assets", exist_ok=True)
+
+if found_img:
+    print("Found image:", found_img)
+    im = Image.open(found_img).convert("RGBA")
+    w, h = im.size
+    side = max(w, h)
+    sq = Image.new("RGBA", (side, side), (255, 255, 255, 0))
+    sq.paste(im, ((side - w) // 2, (side - h) // 2), im)
+    sq_512 = sq.resize((512, 512), Image.Resampling.LANCZOS)
+    sq_512.save("pho_hoi_an_coffee_app/assets/logo.png", "PNG")
+else:
+    print("No local image file found; generating circular red emblem fallback with coffee beans.")
+    size = 512
+    canvas = Image.new("RGBA", (size, size), (255, 255, 255, 0))
+    draw = ImageDraw.Draw(canvas)
+    draw.ellipse([12, 12, size - 12, size - 12], fill=(200, 22, 29, 255), outline=(255, 255, 255, 255), width=8)
+    draw.ellipse([130, 145, 280, 305], fill=(255, 255, 255, 255))
+    draw.ellipse([235, 215, 385, 375], fill=(255, 255, 255, 255))
+    canvas.save("pho_hoi_an_coffee_app/assets/logo.png", "PNG")
+
+with open("pho_hoi_an_coffee_app/assets/logo.png", "rb") as f:
+    logo_b64 = base64.b64encode(f.read()).decode("utf-8")
+
+logo_data_uri = f"data:image/png;base64,{logo_b64}"
+
+html_content = """<!DOCTYPE html>
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PHỐ HỘI AN COFFEE — Lịch Làm &amp; Thu Nhập Ca Sáng</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PHỐ HỘI AN COFFEE — Lịch Làm & Thu Nhập Ca Sáng</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     :root {
@@ -12,33 +49,28 @@
       --brand-surface: #f6f4f0;
       --brand-ink: #18181b;
     }
-
     body {
       background-color: var(--brand-surface);
       color: var(--brand-ink);
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       -webkit-tap-highlight-color: transparent;
     }
-
     .brand-header-bg {
       background: linear-gradient(135deg, #c8161d 0%, #8f0d12 100%);
     }
-
     .tab-pill-active {
       background-color: #c8161d;
       color: #ffffff !important;
       box-shadow: 0 2px 8px rgba(200, 22, 29, 0.25);
     }
-
     .panel-card {
       background: #ffffff;
       border: 1px solid #e7e5e4;
       border-radius: 18px;
       box-shadow: 0 2px 10px rgba(24, 24, 27, 0.04);
     }
-
     input, select, textarea {
-      font-size: 15px;
+      font-size: 15px !important;
     }
   </style>
 </head>
@@ -46,281 +78,1106 @@
 
   <!-- HEADER PHỐ HỘI AN COFFEE -->
   <header class="brand-header-bg text-white sticky top-0 z-30 shadow-md">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+    <div class="max-w-6xl mx-auto px-3.5 sm:px-6 py-2.5 flex items-center justify-between gap-2.5">
       <div class="flex items-center gap-3 min-w-0">
-        <div class="h-11 w-11 rounded-xl bg-white/15 border border-white/30 flex items-center justify-center font-extrabold text-lg shrink-0">
-          HA
-        </div>
+        <img
+          src="__LOGO_DATA_URI__"
+          alt="Phố Hội An Coffee Logo"
+          class="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-white p-0.5 object-contain shrink-0 shadow ring-2 ring-white/40"
+        />
         <div class="min-w-0">
-          <h1 class="text-base sm:text-xl font-extrabold tracking-wide truncate">
-            PHỐ HỘI AN COFFEE
-          </h1>
-          <p class="text-xs text-red-100 truncate">
-            Quản lý lịch làm &amp; thu nhập ca sáng
-          </p>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="font-extrabold text-sm sm:text-lg tracking-wide uppercase truncate">
+              PHỐ HỘI AN COFFEE
+            </h1>
+            <span class="text-[11px] bg-white/15 border border-white/30 text-white px-2 py-0.5 rounded-full font-semibold">
+              Ca Sáng • 1 đv = 1.000đ
+            </span>
+          </div>
+          <div class="flex items-center gap-2 text-[11px] sm:text-xs text-red-100 mt-0.5 flex-wrap">
+            <span id="liveClockDisplay">--:--:-- • --/--/----</span>
+            <span>•</span>
+            <span id="currentRoleBanner" class="font-medium">Nhân viên: xem Ngày, Điểm bán, Thu nhập ròng</span>
+          </div>
         </div>
       </div>
 
-      <nav class="flex items-center gap-2 bg-white/15 p-1 rounded-full">
-        <button id="tab-schedule" type="button" onclick="switchTab('schedule')"
-          class="px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition tab-pill-active">
-          Lịch làm
+      <button
+        id="headerRoleBtn"
+        onclick="handleHeaderRoleBtn()"
+        class="shrink-0 bg-white text-red-800 hover:bg-red-50 font-bold text-xs px-3 py-2 rounded-xl shadow-xs transition cursor-pointer"
+      >
+        🔒 Quản lý
+      </button>
+    </div>
+
+    <!-- THANH CHUYỂN CHẾ ĐỘ -->
+    <div class="bg-white text-stone-700 border-b border-stone-200">
+      <div class="max-w-6xl mx-auto px-3.5 sm:px-6 py-2 flex items-center gap-1.5 sm:gap-2 overflow-x-auto text-xs font-semibold">
+        <button id="nav-work" onclick="openTab('work')" class="tab-pill-active px-3.5 py-2 rounded-xl whitespace-nowrap transition cursor-pointer">
+          Đăng ký ngày & Kết quả
         </button>
-        <button id="tab-income" type="button" onclick="switchTab('income')"
-          class="px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold text-red-100 hover:bg-white/10 transition">
-          Thu nhập
+        <button id="nav-report" onclick="openTab('report')" class="px-3.5 py-2 rounded-xl hover:bg-stone-100 whitespace-nowrap transition cursor-pointer">
+          Báo cáo thu nhập Ca Sáng
         </button>
-      </nav>
+        <button id="nav-manage" onclick="openTab('manage')" class="px-3.5 py-2 rounded-xl hover:bg-stone-100 whitespace-nowrap transition cursor-pointer">
+          Phân chia & Quản lý
+        </button>
+      </div>
     </div>
   </header>
 
-  <main class="max-w-6xl mx-auto px-4 sm:px-6 pt-6 space-y-5">
-    <!-- TỔNG QUAN NHANH -->
-    <section class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-      <div class="panel-card p-4">
-        <p class="text-xs font-semibold uppercase tracking-wide text-stone-500">Tổng ca sáng đã làm</p>
-        <p id="stat-shifts" class="mt-1 text-2xl font-extrabold text-stone-900">0 ca</p>
-      </div>
-      <div class="panel-card p-4">
-        <p class="text-xs font-semibold uppercase tracking-wide text-stone-500">Tổng giờ làm</p>
-        <p id="stat-hours" class="mt-1 text-2xl font-extrabold text-stone-900">0 giờ</p>
-      </div>
-      <div class="panel-card p-4">
-        <p class="text-xs font-semibold uppercase tracking-wide text-stone-500">Tổng thu nhập</p>
-        <p id="stat-income" class="mt-1 text-2xl font-extrabold text-red-700">0đ</p>
-      </div>
-    </section>
+  <main class="max-w-6xl mx-auto px-3.5 sm:px-6 pt-5 space-y-5">
 
-    <!-- TAB 1: LỊCH LÀM CA SÁNG -->
-    <section id="view-schedule" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-      <form id="shift-form" class="panel-card p-5 lg:col-span-5 space-y-4 h-fit">
-        <h2 class="text-base font-bold text-stone-900">Thêm ca sáng mới</h2>
-
-        <div>
-          <label for="shift-date" class="block text-xs font-semibold text-stone-600 mb-1">Ngày làm</label>
-          <input id="shift-date" type="date" required
-            class="w-full rounded-xl border border-stone-300 px-3 py-2 focus:outline-none focus:border-red-700" />
-        </div>
-
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label for="shift-start" class="block text-xs font-semibold text-stone-600 mb-1">Bắt đầu</label>
-            <input id="shift-start" type="time" value="06:00" required
-              class="w-full rounded-xl border border-stone-300 px-3 py-2 focus:outline-none focus:border-red-700" />
-          </div>
-          <div>
-            <label for="shift-end" class="block text-xs font-semibold text-stone-600 mb-1">Kết thúc</label>
-            <input id="shift-end" type="time" value="11:30" required
-              class="w-full rounded-xl border border-stone-300 px-3 py-2 focus:outline-none focus:border-red-700" />
-          </div>
-        </div>
-
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label for="shift-rate" class="block text-xs font-semibold text-stone-600 mb-1">Lương/giờ (VNĐ)</label>
-            <input id="shift-rate" type="number" min="0" step="1000" value="25000" required
-              class="w-full rounded-xl border border-stone-300 px-3 py-2 focus:outline-none focus:border-red-700" />
-          </div>
-          <div>
-            <label for="shift-bonus" class="block text-xs font-semibold text-stone-600 mb-1">Thưởng / Tip (VNĐ)</label>
-            <input id="shift-bonus" type="number" min="0" step="1000" value="0"
-              class="w-full rounded-xl border border-stone-300 px-3 py-2 focus:outline-none focus:border-red-700" />
-          </div>
+    <!-- ==================== TAB 1: ĐĂNG KÝ NGÀY (T2-CN) & KẾT QUẢ ==================== -->
+    <section id="panel-work" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <!-- Form nhân viên nhập ngày đi làm (T2 - CN) -->
+      <form onsubmit="submitWorkDays(event)" class="lg:col-span-5 panel-card p-4 sm:p-5 space-y-4">
+        <div class="border-b border-stone-100 pb-3">
+          <h2 class="text-base font-bold text-stone-900">Đăng ký ngày đi làm Ca Sáng</h2>
+          <p class="text-xs text-stone-500 mt-0.5">
+            Tích chọn ngày đi làm từ Thứ 2 đến Chủ Nhật (tự cập nhật theo thời gian thực). Quản lý sẽ phân chia điểm bán.
+          </p>
         </div>
 
         <div>
-          <label for="shift-note" class="block text-xs font-semibold text-stone-600 mb-1">Ghi chú</label>
-          <input id="shift-note" type="text" placeholder="VD: Pha chế ca sáng, kiểm kho..."
-            class="w-full rounded-xl border border-stone-300 px-3 py-2 focus:outline-none focus:border-red-700" />
+          <label class="block text-xs font-bold text-stone-700 mb-1">Nhân viên *</label>
+          <select id="empSelect" required class="w-full border border-stone-300 rounded-xl px-3 py-2.5 bg-white"></select>
         </div>
 
-        <button type="submit"
-          class="w-full rounded-xl bg-red-700 hover:bg-red-800 text-white font-bold py-2.5 transition">
-          Lưu ca làm
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="block text-xs font-bold text-stone-700">Các ngày đi làm (Thứ 2 – Chủ Nhật) *</label>
+            <span id="activeWeekLabel" class="text-[11px] text-red-700 font-semibold"></span>
+          </div>
+          <div id="weekdaysCheckboxGrid" class="grid grid-cols-2 gap-2"></div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-stone-700 mb-1">Ghi chú</label>
+          <input id="workNoteInput" type="text" placeholder="Ví dụ: Chỉ làm được đến 11h..." class="w-full border border-stone-300 rounded-xl px-3 py-2.5" />
+        </div>
+
+        <button type="submit" class="w-full bg-red-700 hover:bg-red-800 text-white font-bold py-3 rounded-xl shadow-xs transition cursor-pointer">
+          Gửi ngày đăng ký
         </button>
+        <p id="workSubmitMsg" class="text-xs text-emerald-700 font-semibold hidden"></p>
       </form>
 
-      <div class="panel-card p-5 lg:col-span-7 space-y-3">
-        <div class="flex items-center justify-between">
-          <h2 class="text-base font-bold text-stone-900">Danh sách ca sáng</h2>
-          <button type="button" onclick="clearAllData()"
-            class="text-xs font-semibold text-red-700 hover:underline">
-            Xóa tất cả
-          </button>
-        </div>
-        <div id="shift-list" class="divide-y divide-stone-100">
-          <p class="py-8 text-center text-sm text-stone-500">Chưa có ca làm nào được lưu.</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 2: CHI TIẾT THU NHẬP -->
-    <section id="view-income" class="panel-card p-5 hidden space-y-4">
-      <div class="flex items-center justify-between">
-        <h2 class="text-base font-bold text-stone-900">Bảng kê thu nhập theo ca</h2>
-        <span id="income-summary-text" class="text-xs font-semibold text-stone-500">0 mục</span>
-      </div>
-      <div class="overflow-x-auto">
-        <table class="w-full text-left border-collapse text-sm">
-          <thead>
-            <tr class="border-b border-stone-200 text-stone-500 text-xs uppercase">
-              <th class="py-2.5 pr-3">Ngày</th>
-              <th class="py-2.5 px-3">Khung giờ</th>
-              <th class="py-2.5 px-3">Số giờ</th>
-              <th class="py-2.5 px-3">Thưởng/Tip</th>
-              <th class="py-2.5 pl-3 text-right">Thành tiền</th>
-            </tr>
-          </thead>
-          <tbody id="income-table-body" class="divide-y divide-stone-100">
-            <tr>
-              <td colspan="5" class="py-8 text-center text-stone-500">Chưa có dữ liệu thu nhập.</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-  </main>
-
-  <script>
-    const STORAGE_KEY = "pho_hoi_an_coffee_shifts_v1";
-    let shifts = loadShifts();
-
-    document.getElementById("shift-date").valueAsDate = new Date();
-
-    function loadShifts() {
-      try {
-        return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
-      } catch {
-        return [];
-      }
-    }
-
-    function saveShifts() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(shifts));
-    }
-
-    function formatVND(amount) {
-      return Number(amount || 0).toLocaleString("vi-VN") + "đ";
-    }
-
-    function calcHours(start, end) {
-      const [sh, sm] = start.split(":").map(Number);
-      const [eh, em] = end.split(":").map(Number);
-      let diff = (eh * 60 + em) - (sh * 60 + sm);
-      if (diff <= 0) diff += 24 * 60;
-      return Math.round((diff / 60) * 100) / 100;
-    }
-
-    function switchTab(tab) {
-      const isSchedule = tab === "schedule";
-      document.getElementById("view-schedule").classList.toggle("hidden", !isSchedule);
-      document.getElementById("view-income").classList.toggle("hidden", isSchedule);
-
-      const btnSchedule = document.getElementById("tab-schedule");
-      const btnIncome = document.getElementById("tab-income");
-
-      btnSchedule.className = isSchedule
-        ? "px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition tab-pill-active"
-        : "px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold text-red-100 hover:bg-white/10 transition";
-
-      btnIncome.className = !isSchedule
-        ? "px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition tab-pill-active"
-        : "px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold text-red-100 hover:bg-white/10 transition";
-    }
-
-    document.getElementById("shift-form").addEventListener("submit", function (e) {
-      e.preventDefault();
-      const date = document.getElementById("shift-date").value;
-      const start = document.getElementById("shift-start").value;
-      const end = document.getElementById("shift-end").value;
-      const rate = Number(document.getElementById("shift-rate").value) || 0;
-      const bonus = Number(document.getElementById("shift-bonus").value) || 0;
-      const note = document.getElementById("shift-note").value.trim();
-
-      const hours = calcHours(start, end);
-      const total = Math.round(hours * rate + bonus);
-
-      shifts.unshift({
-        id: Date.now().toString(),
-        date,
-        start,
-        end,
-        hours,
-        rate,
-        bonus,
-        total,
-        note
-      });
-
-      saveShifts();
-      render();
-      document.getElementById("shift-bonus").value = "0";
-      document.getElementById("shift-note").value = "";
-    });
-
-    function deleteShift(id) {
-      shifts = shifts.filter((item) => item.id !== id);
-      saveShifts();
-      render();
-    }
-
-    function clearAllData() {
-      if (!shifts.length) return;
-      if (confirm("Xóa toàn bộ lịch làm và dữ liệu thu nhập?")) {
-        shifts = [];
-        saveShifts();
-        render();
-      }
-    }
-
-    function render() {
-      const totalShifts = shifts.length;
-      const totalHours = shifts.reduce((sum, s) => sum + Number(s.hours || 0), 0);
-      const totalIncome = shifts.reduce((sum, s) => sum + Number(s.total || 0), 0);
-
-      document.getElementById("stat-shifts").textContent = `${totalShifts} ca`;
-      document.getElementById("stat-hours").textContent = `${Math.round(totalHours * 100) / 100} giờ`;
-      document.getElementById("stat-income").textContent = formatVND(totalIncome);
-      document.getElementById("income-summary-text").textContent = `${totalShifts} ca làm`;
-
-      const listEl = document.getElementById("shift-list");
-      if (!shifts.length) {
-        listEl.innerHTML = `<p class="py-8 text-center text-sm text-stone-500">Chưa có ca làm nào được lưu.</p>`;
-      } else {
-        listEl.innerHTML = shifts.map((s) => `
-          <div class="py-3 flex items-center justify-between gap-3">
-            <div class="min-w-0">
-              <p class="font-bold text-sm text-stone-900">${s.date} • ${s.start} - ${s.end} (${s.hours}h)</p>
-              <p class="text-xs text-stone-500 truncate">${s.note || "Ca sáng"}</p>
+      <!-- Danh sách phân chia ngày làm & Bảng kết quả (Nhân viên chỉ xem: Ngày, Điểm bán, Thu nhập ròng) -->
+      <div class="lg:col-span-7 space-y-5">
+        <div class="panel-card p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 class="text-base font-bold text-stone-900">Lịch phân chia ngày làm Ca Sáng</h2>
+              <p class="text-xs text-stone-500">Hiển thị ngày đăng ký và điểm bán Quản lý đã phân chia</p>
             </div>
-            <div class="flex items-center gap-3 shrink-0">
-              <span class="font-bold text-sm text-emerald-700">${formatVND(s.total)}</span>
-              <button type="button" onclick="deleteShift('${s.id}')"
-                class="text-xs font-semibold text-stone-400 hover:text-red-700">
-                Xóa
+            <select id="staffFilterSelect" onchange="renderStaffResultTables()" class="border border-stone-300 rounded-xl px-3 py-1.5 text-xs bg-white">
+              <option value="">Tất cả nhân viên</option>
+            </select>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left border-collapse">
+              <thead>
+                <tr class="bg-stone-100 text-stone-700 text-xs">
+                  <th class="py-2.5 px-3 rounded-tl-xl">Ngày</th>
+                  <th class="py-2.5 px-3">Nhân viên</th>
+                  <th class="py-2.5 px-3">Điểm bán</th>
+                  <th class="py-2.5 px-3 rounded-tr-xl">Trạng thái</th>
+                </tr>
+              </thead>
+              <tbody id="staffScheduleTbody" class="divide-y divide-stone-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Nhân viên chỉ xem: Ngày, Điểm bán, Thu nhập ròng (đơn vị) -->
+        <div class="panel-card p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 class="text-base font-bold text-stone-900">Thu nhập ròng theo Điểm bán</h2>
+              <p class="text-xs text-stone-500">Nhân viên xem: <strong>Ngày</strong> • <strong>Điểm bán</strong> • <strong>Thu nhập ròng</strong> (1 đv = 1.000đ)</p>
+            </div>
+            <select id="staffIncomeLocFilter" onchange="renderStaffResultTables()" class="border border-stone-300 rounded-xl px-3 py-1.5 text-xs bg-white">
+              <option value="">Tất cả 14 điểm bán</option>
+            </select>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left border-collapse">
+              <thead>
+                <tr class="bg-red-800 text-white text-xs">
+                  <th class="py-2.5 px-3 rounded-tl-xl">Ngày</th>
+                  <th class="py-2.5 px-3">Điểm bán</th>
+                  <th class="py-2.5 px-3 text-right rounded-tr-xl">Thu nhập ròng</th>
+                </tr>
+              </thead>
+              <tbody id="staffIncomeTbody" class="divide-y divide-stone-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: BÁO CÁO THU NHẬP CA SÁNG ==================== -->
+    <section id="panel-report" class="hidden max-w-xl mx-auto">
+      <form onsubmit="submitIncomeReport(event)" class="panel-card p-5 sm:p-6 space-y-4">
+        <div class="border-b border-stone-100 pb-3">
+          <h2 class="text-base sm:text-lg font-bold text-stone-900">Báo cáo thu nhập Ca Sáng</h2>
+          <p class="text-xs text-stone-500 mt-0.5">
+            Nhập tiền theo <strong>đơn vị</strong> (1 đơn vị = 1.000đ). Hệ thống tự trừ vốn ban đầu ra Thu nhập ròng.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label class="block text-xs font-bold text-stone-700 mb-1">Ngày *</label>
+            <input id="incDateInput" type="date" required class="w-full border border-stone-300 rounded-xl px-3 py-2.5 bg-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-stone-700 mb-1">Điểm bán *</label>
+            <select id="incLocSelect" required onchange="updateLiveReportCalc()" class="w-full border border-stone-300 rounded-xl px-3 py-2.5 bg-white"></select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label class="block text-xs font-bold text-stone-700 mb-1">Người báo cáo *</label>
+            <select id="incStaffSelect" required class="w-full border border-stone-300 rounded-xl px-3 py-2.5 bg-white"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-stone-700 mb-1">Tiền chuyển khoản (đơn vị) *</label>
+            <input id="incTransferInput" type="number" min="0" step="1" value="0" required oninput="updateLiveReportCalc()" class="w-full border border-stone-300 rounded-xl px-3 py-2.5" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-stone-700 mb-1">Tiền tổng (đơn vị) *</label>
+          <input id="incTotalInput" type="number" min="0" step="1" required oninput="updateLiveReportCalc()" placeholder="VD: nhập 3200 (= 3.200.000đ)" class="w-full border border-stone-300 rounded-xl px-3 py-2.5 font-bold" />
+        </div>
+
+        <div class="bg-red-50 border border-red-200 rounded-2xl p-4 flex items-center justify-between gap-3">
+          <div>
+            <span class="text-xs font-bold text-red-900 block">Thu nhập ròng (đã trừ vốn ban đầu)</span>
+            <span class="text-[11px] text-red-700">1 đơn vị = 1.000đ</span>
+          </div>
+          <span id="outNetUnit" class="text-lg sm:text-xl font-extrabold text-red-900">0 đơn vị</span>
+        </div>
+
+        <div id="inputAnomalyAlert" class="hidden bg-amber-50 border border-amber-300 text-amber-900 text-xs rounded-xl px-3.5 py-2.5 font-medium"></div>
+
+        <!-- Chi tiết bổ sung chỉ mở khi Quản lý xác thực PIN -->
+        <div id="managerCalcDetails" class="hidden bg-stone-900 text-white rounded-2xl p-4 grid grid-cols-3 gap-2 text-xs">
+          <div>
+            <span class="text-stone-400 block">Vốn ban đầu</span>
+            <strong id="outCapUnit" class="text-amber-300 text-sm">0 đv</strong>
+          </div>
+          <div>
+            <span class="text-stone-400 block">Tiền mặt</span>
+            <strong id="outCashUnit" class="text-emerald-300 text-sm">0 đv</strong>
+          </div>
+          <div>
+            <span class="text-stone-400 block">Ròng quy đổi</span>
+            <strong id="outNetVnd" class="text-cyan-300 text-sm">0đ</strong>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-stone-700 mb-1">Ghi chú</label>
+          <input id="incNoteInput" type="text" placeholder="Ghi chú thêm (nếu có)" class="w-full border border-stone-300 rounded-xl px-3 py-2.5" />
+        </div>
+
+        <button type="submit" class="w-full bg-red-700 hover:bg-red-800 text-white font-bold py-3 rounded-xl shadow-xs transition cursor-pointer">
+          Gửi báo cáo thu nhập Ca Sáng
+        </button>
+        <p id="incSubmitMsg" class="text-xs text-emerald-700 font-semibold hidden"></p>
+      </form>
+    </section>
+
+    <!-- ==================== TAB 3: PHÂN CHIA & QUẢN LÝ ==================== -->
+    <section id="panel-manage" class="hidden space-y-5">
+      <!-- Màn hình khóa PIN Quản lý -->
+      <div id="managerPinCard" class="max-w-sm mx-auto panel-card p-6 text-center space-y-4">
+        <img src="__LOGO_DATA_URI__" alt="Phố Hội An Coffee" class="w-16 h-16 rounded-full mx-auto object-contain border border-stone-200 p-0.5" />
+        <div>
+          <h2 class="text-base font-bold text-stone-900">Quản lý — Phố Hội An Coffee</h2>
+          <p class="text-xs text-stone-500 mt-1">Nhập mã PIN để phân chia ngày làm, duyệt báo cáo & xem tổng thu nhập.</p>
+        </div>
+        <input id="pinField" type="password" placeholder="Mã PIN (mặc định: 1234)" class="w-full border border-stone-300 rounded-xl px-3 py-2.5 text-center tracking-widest" />
+        <button onclick="unlockManager()" class="w-full bg-red-700 hover:bg-red-800 text-white font-bold py-2.5 rounded-xl text-sm cursor-pointer">
+          Mở khóa Quản lý
+        </button>
+        <p id="pinFailText" class="text-xs text-red-600 font-medium hidden">Mã PIN không đúng.</p>
+      </div>
+
+      <!-- Nội dung Quản lý sau khi mở khóa -->
+      <div id="managerDashboard" class="hidden space-y-5">
+        <!-- Công cụ: Copy lịch Ca Sáng, Sao lưu/Khôi phục JSON, Xuất CSV, Đồng bộ Sheets -->
+        <div class="panel-card p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 class="text-base font-bold text-stone-900">Bảng điều khiển Quản lý</h2>
+              <p class="text-xs text-stone-500">Phân chia ca sáng • Duyệt báo cáo • Theo dõi 14 điểm bán • Đồng bộ Sheets</p>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <button onclick="copyShiftScheduleText()" class="bg-red-50 hover:bg-red-100 text-red-800 border border-red-200 text-xs font-bold px-3 py-2 rounded-xl cursor-pointer">
+                📋 Copy lịch Ca Sáng
+              </button>
+              <button onclick="exportJsonBackup()" class="bg-stone-100 hover:bg-stone-200 text-stone-800 text-xs font-bold px-3 py-2 rounded-xl cursor-pointer">
+                💾 Sao lưu JSON
+              </button>
+              <label class="bg-stone-100 hover:bg-stone-200 text-stone-800 text-xs font-bold px-3 py-2 rounded-xl cursor-pointer">
+                ♻ Khôi phục JSON
+                <input type="file" accept=".json" onchange="importJsonBackup(event)" class="hidden" />
+              </label>
+              <button onclick="exportCsvFile()" class="bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold px-3 py-2 rounded-xl cursor-pointer">
+                ⬇ Xuất CSV
+              </button>
+              <button onclick="lockManager()" class="bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-3 py-2 rounded-xl cursor-pointer">
+                Thoát Quản lý
               </button>
             </div>
           </div>
-        `).join("");
-      }
 
-      const tbodyEl = document.getElementById("income-table-body");
-      if (!shifts.length) {
-        tbodyEl.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-stone-500">Chưa có dữ liệu thu nhập.</td></tr>`;
-      } else {
-        tbodyEl.innerHTML = shifts.map((s) => `
-          <tr>
-            <td class="py-2.5 pr-3 font-medium text-stone-800">${s.date}</td>
-            <td class="py-2.5 px-3 text-stone-600">${s.start} - ${s.end}</td>
-            <td class="py-2.5 px-3 text-stone-600">${s.hours}h</td>
-            <td class="py-2.5 px-3 text-stone-600">${formatVND(s.bonus)}</td>
-            <td class="py-2.5 pl-3 text-right font-bold text-stone-900">${formatVND(s.total)}</td>
-          </tr>
-        `).join("");
+          <div class="flex flex-col sm:flex-row gap-2 pt-2 border-t border-stone-100">
+            <input id="appsScriptUrlInput" type="url" oninput="saveScriptUrlInput()" placeholder="Dán URL Web App Google Apps Script (https://script.google.com/macros/s/.../exec)" class="flex-1 border border-stone-300 rounded-xl px-3 py-2 text-xs" />
+            <button onclick="syncPullSheets()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl whitespace-nowrap cursor-pointer">
+              ↻ Tải từ Sheets
+            </button>
+            <button onclick="syncPushSheets()" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-3.5 py-2 rounded-xl whitespace-nowrap cursor-pointer">
+              ↑ Đẩy lên Sheets
+            </button>
+          </div>
+          <p id="sheetsSyncNote" class="text-xs text-blue-700 font-semibold hidden"></p>
+        </div>
+
+        <!-- 1. Quản lý phân chia nhân viên vào ngày đăng ký -->
+        <div class="panel-card p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h3 class="text-base font-bold text-stone-900">1. Phân chia nhân viên theo ngày đăng ký</h3>
+              <p class="text-xs text-stone-500">Chọn ngày và chọn điểm bán cho từng nhân viên đi làm Ca Sáng</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <input id="mgrAssignDateFilter" type="date" onchange="renderManagerAll()" class="border border-stone-300 rounded-xl px-3 py-1.5 text-xs bg-white" />
+              <button onclick="document.getElementById('mgrAssignDateFilter').value=''; renderManagerAll();" class="text-xs text-stone-600 hover:underline cursor-pointer">
+                Tất cả ngày
+              </button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left border-collapse">
+              <thead>
+                <tr class="bg-stone-100 text-stone-700 text-xs">
+                  <th class="py-2.5 px-3 rounded-tl-xl">Ngày</th>
+                  <th class="py-2.5 px-3">Nhân viên</th>
+                  <th class="py-2.5 px-3">Ghi chú</th>
+                  <th class="py-2.5 px-3">Điểm bán phân chia</th>
+                  <th class="py-2.5 px-3 text-center rounded-tr-xl">Xóa</th>
+                </tr>
+              </thead>
+              <tbody id="mgrAssignTbody" class="divide-y divide-stone-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 2. Duyệt báo cáo Ca Sáng -->
+        <div class="panel-card p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h3 class="text-base font-bold text-stone-900">2. Chi tiết báo cáo Ca Sáng & Duyệt chốt</h3>
+              <p class="text-xs text-stone-500">Quản lý kiểm tra tiền tổng, vốn, chuyển khoản, tiền mặt & bấm Duyệt</p>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <input id="mgrRepDateFilter" type="date" onchange="renderManagerAll()" class="border border-stone-300 rounded-xl px-2.5 py-1.5 text-xs bg-white" />
+              <select id="mgrRepLocFilter" onchange="renderManagerAll()" class="border border-stone-300 rounded-xl px-2.5 py-1.5 text-xs bg-white">
+                <option value="">Tất cả 14 điểm</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs sm:text-sm text-left border-collapse">
+              <thead>
+                <tr class="bg-stone-100 text-stone-700 text-xs">
+                  <th class="py-2.5 px-2.5 rounded-tl-xl">Ngày</th>
+                  <th class="py-2.5 px-2.5">Điểm bán</th>
+                  <th class="py-2.5 px-2.5">Người gửi</th>
+                  <th class="py-2.5 px-2.5 text-right">Tổng</th>
+                  <th class="py-2.5 px-2.5 text-right">Vốn</th>
+                  <th class="py-2.5 px-2.5 text-right">CK</th>
+                  <th class="py-2.5 px-2.5 text-right">Tiền mặt</th>
+                  <th class="py-2.5 px-2.5 text-right">Ròng (đv)</th>
+                  <th class="py-2.5 px-2.5 text-center rounded-tr-xl">Duyệt</th>
+                </tr>
+              </thead>
+              <tbody id="mgrReportsTbody" class="divide-y divide-stone-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 3. Tổng hợp 14 điểm bán -->
+        <div class="panel-card p-4 sm:p-5 space-y-3">
+          <div>
+            <h3 class="text-base font-bold text-stone-900">3. Tổng hợp 14 điểm bán (Đơn vị & VNĐ)</h3>
+            <p class="text-xs text-stone-500">1 đơn vị = 1.000đ • Thu nhập ròng = Tiền tổng − Vốn ban đầu</p>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs sm:text-sm text-left border-collapse">
+              <thead>
+                <tr class="bg-red-900 text-white text-xs">
+                  <th class="py-2.5 px-3 rounded-tl-xl">Điểm bán</th>
+                  <th class="py-2.5 px-2 text-right">Số ca</th>
+                  <th class="py-2.5 px-2 text-right">Tổng (đv)</th>
+                  <th class="py-2.5 px-2 text-right">Vốn (đv)</th>
+                  <th class="py-2.5 px-2 text-right">CK (đv)</th>
+                  <th class="py-2.5 px-2 text-right">Mặt (đv)</th>
+                  <th class="py-2.5 px-2 text-right">Ròng (đv)</th>
+                  <th class="py-2.5 px-3 text-right rounded-tr-xl">Ròng (VNĐ)</th>
+                </tr>
+              </thead>
+              <tbody id="mgrSummaryTbody" class="divide-y divide-stone-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 4. Cấu hình vốn 14 điểm bán, Nhân viên & Mã PIN Quản lý -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div class="panel-card p-4 sm:p-5 space-y-3">
+            <h3 class="text-base font-bold text-stone-900">4. Cấu hình vốn ban đầu 14 điểm bán (đơn vị)</h3>
+            <div id="capitalEditorRows" class="max-h-72 overflow-y-auto divide-y divide-stone-100 text-sm pr-1"></div>
+          </div>
+
+          <div class="panel-card p-4 sm:p-5 space-y-4">
+            <div>
+              <h3 class="text-base font-bold text-stone-900">5. Nhân viên & Mã PIN Quản lý</h3>
+              <p class="text-xs text-stone-500">Thêm nhân viên mới hoặc đổi mã PIN bảo mật của Quản lý</p>
+            </div>
+
+            <div class="flex gap-2">
+              <input id="newEmpNameInput" type="text" placeholder="Tên nhân viên mới" class="flex-1 border border-stone-300 rounded-xl px-3 py-2 text-sm" />
+              <button onclick="addNewEmployee()" class="bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold px-4 py-2 rounded-xl cursor-pointer">
+                + Thêm
+              </button>
+            </div>
+            <div id="staffListChips" class="flex flex-wrap gap-1.5"></div>
+
+            <div class="flex gap-2 pt-3 border-t border-stone-100">
+              <input id="updatePinInput" type="text" placeholder="Mã PIN Quản lý mới (tối thiểu 4 số)" class="flex-1 border border-stone-300 rounded-xl px-3 py-2 text-sm" />
+              <button onclick="saveNewManagerPin()" class="bg-red-700 hover:bg-red-800 text-white text-xs font-bold px-4 py-2 rounded-xl cursor-pointer">
+                Đổi PIN
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    const SHOP_LOCATIONS = [
+      "29/3", "29/3 (1)", "29/3 (2)", "LQC", "VCC 1",
+      "QN", "QN 1", "MM", "MM 1", "MM 2",
+      "MM 3", "CD", "CD 1", "TL"
+    ];
+
+    const STORAGE_KEY = "pho_hoi_an_coffee_v1";
+
+    function todayISO() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, "0");
+      const d = String(now.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    const defaultState = {
+      pin: "1234",
+      isManager: false,
+      sheetsUrl: "",
+      locations: SHOP_LOCATIONS.map((name, idx) => ({
+        id: "loc_" + (idx + 1),
+        name,
+        capitalUnit: idx % 2 === 0 ? 500 : 700
+      })),
+      staff: ["Nguyễn Văn A", "Trần Thị B", "Lê Hoàng C", "Phạm Minh D", "Võ Thị E"],
+      registrations: [
+        { id: "dk_1", date: todayISO(), weekday: "Thứ 2", staff: "Nguyễn Văn A", note: "", assignedLocation: "29/3" },
+        { id: "dk_2", date: todayISO(), weekday: "Thứ 2", staff: "Trần Thị B", note: "", assignedLocation: "" }
+      ],
+      reports: [
+        { id: "bc_1", date: todayISO(), location: "29/3", staff: "Nguyễn Văn A", totalUnit: 3200, capitalUnit: 500, transferUnit: 1500, approved: true, note: "" }
+      ]
+    };
+
+    let appState = loadAppState();
+
+    function loadAppState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(defaultState);
+        return { ...structuredClone(defaultState), ...JSON.parse(raw) };
+      } catch {
+        return structuredClone(defaultState);
       }
     }
 
-    render();
+    function persistState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+    }
+
+    function fmtUnit(u) {
+      return Number(u || 0).toLocaleString("vi-VN") + " đơn vị";
+    }
+
+    function fmtVnd(u) {
+      return (Number(u || 0) * 1000).toLocaleString("vi-VN") + "đ";
+    }
+
+    function getCapUnit(locName) {
+      const item = appState.locations.find(l => l.name === locName);
+      return item ? Number(item.capitalUnit || 0) : 0;
+    }
+
+    // Tự động cập nhật đồng hồ, ngày giờ và dải Thứ 2 - Chủ Nhật theo thời gian thực
+    let lastCheckedDate = todayISO();
+
+    function startRealTimeSync() {
+      const clockEl = document.getElementById("liveClockDisplay");
+      const updateClock = () => {
+        const now = new Date();
+        const t = now.toLocaleTimeString("vi-VN", { hour12: false });
+        const d = now.toLocaleDateString("vi-VN", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" });
+        clockEl.textContent = `${t} • ${d}`;
+
+        const curIso = todayISO();
+        if (curIso !== lastCheckedDate) {
+          lastCheckedDate = curIso;
+          buildWeekDays();
+          document.getElementById("incDateInput").value = curIso;
+        }
+      };
+      updateClock();
+      setInterval(updateClock, 1000);
+    }
+
+    function buildWeekDays() {
+      const curIso = todayISO();
+      document.getElementById("incDateInput").value = curIso;
+
+      const [yy, mm, dd] = curIso.split("-").map(Number);
+      const base = new Date(yy, mm - 1, dd);
+      const dow = base.getDay(); // 0=CN, 1=T2
+      const diffToMon = dow === 0 ? -6 : 1 - dow;
+      const mon = new Date(yy, mm - 1, dd + diffToMon);
+      const sun = new Date(yy, mm - 1, dd + diffToMon + 6);
+
+      const fmtShort = (dt) =>
+        `${String(dt.getDate()).padStart(2, "0")}/${String(dt.getMonth() + 1).padStart(2, "0")}`;
+
+      document.getElementById("activeWeekLabel").textContent = `Tuần ${fmtShort(mon)} – ${fmtShort(sun)}`;
+
+      const names = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ Nhật"];
+      const grid = document.getElementById("weekdaysCheckboxGrid");
+      grid.innerHTML = "";
+
+      for (let i = 0; i < 7; i++) {
+        const dt = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + i);
+        const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+        const isToday = iso === curIso;
+        grid.innerHTML += `
+          <label class="flex items-center gap-2 border ${isToday ? "border-red-500 bg-red-50/60" : "border-stone-200 bg-white"} rounded-xl px-3 py-2.5 text-xs cursor-pointer hover:bg-stone-50 select-none">
+            <input type="checkbox" name="workDayBox" value="${iso}" data-weekday="${names[i]}" class="w-4 h-4 rounded accent-red-700" />
+            <span class="truncate"><strong>${names[i]}</strong> <span class="text-stone-500">(${fmtShort(dt)})</span></span>
+          </label>
+        `;
+      }
+    }
+
+    function refreshDropdowns() {
+      const empSel = document.getElementById("empSelect");
+      const incStaff = document.getElementById("incStaffSelect");
+      const staffFilter = document.getElementById("staffFilterSelect");
+      const incLoc = document.getElementById("incLocSelect");
+      const staffIncLoc = document.getElementById("staffIncomeLocFilter");
+      const mgrRepLoc = document.getElementById("mgrRepLocFilter");
+
+      const prevStaffFilter = staffFilter.value;
+      const prevStaffIncLoc = staffIncLoc.value;
+      const prevMgrRepLoc = mgrRepLoc.value;
+
+      empSel.innerHTML = appState.staff.map(s => `<option value="${s}">${s}</option>`).join("");
+      incStaff.innerHTML = appState.staff.map(s => `<option value="${s}">${s}</option>`).join("");
+      staffFilter.innerHTML = `<option value="">Tất cả nhân viên</option>` +
+        appState.staff.map(s => `<option value="${s}">${s}</option>`).join("");
+      staffFilter.value = prevStaffFilter;
+
+      const locOptions = appState.locations.map(l => `<option value="${l.name}">${l.name}</option>`).join("");
+      incLoc.innerHTML = locOptions;
+      staffIncLoc.innerHTML = `<option value="">Tất cả 14 điểm bán</option>` + locOptions;
+      staffIncLoc.value = prevStaffIncLoc;
+      mgrRepLoc.innerHTML = `<option value="">Tất cả 14 điểm</option>` + locOptions;
+      mgrRepLoc.value = prevMgrRepLoc;
+
+      updateLiveReportCalc();
+    }
+
+    async function sendSheetsPayload(payload) {
+      if (!appState.sheetsUrl) return;
+      try {
+        await fetch(appState.sheetsUrl, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+      } catch (err) {
+        console.warn("Sheets error:", err);
+      }
+    }
+
+    async function submitWorkDays(e) {
+      e.preventDefault();
+      const staff = document.getElementById("empSelect").value;
+      const note = document.getElementById("workNoteInput").value.trim();
+      const checked = Array.from(document.querySelectorAll('input[name="workDayBox"]:checked'));
+
+      if (!checked.length) {
+        alert("Vui lòng tích chọn ít nhất 1 ngày đi làm (Thứ 2 – Chủ Nhật).");
+        return;
+      }
+
+      const items = checked.map(cb => ({
+        id: "dk_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        date: cb.value,
+        weekday: cb.dataset.weekday,
+        staff,
+        note,
+        assignedLocation: ""
+      }));
+
+      appState.registrations.push(...items);
+      persistState();
+      await sendSheetsPayload({ action: "add_registration", items });
+
+      checked.forEach(cb => cb.checked = false);
+      document.getElementById("workNoteInput").value = "";
+
+      const msg = document.getElementById("workSubmitMsg");
+      msg.textContent = `Đã gửi ${items.length} ngày đăng ký của ${staff}. Chờ Quản lý phân chia điểm bán.`;
+      msg.classList.remove("hidden");
+      renderEverything();
+    }
+
+    function updateLiveReportCalc() {
+      const locName = document.getElementById("incLocSelect").value;
+      const totalUnit = Number(document.getElementById("incTotalInput").value || 0);
+      const transferUnit = Number(document.getElementById("incTransferInput").value || 0);
+      const capUnit = getCapUnit(locName);
+
+      const netUnit = totalUnit - capUnit;
+      const cashUnit = totalUnit - transferUnit;
+
+      document.getElementById("outNetUnit").textContent = fmtUnit(netUnit);
+      document.getElementById("outCapUnit").textContent = fmtUnit(capUnit);
+      document.getElementById("outCashUnit").textContent = fmtUnit(cashUnit);
+      document.getElementById("outNetVnd").textContent = fmtVnd(netUnit);
+
+      const alertBox = document.getElementById("inputAnomalyAlert");
+      const alerts = [];
+      if (transferUnit > totalUnit && totalUnit > 0) {
+        alerts.push("Tiền chuyển khoản đang lớn hơn Tiền tổng.");
+      }
+      if (totalUnit > 0 && netUnit < 0) {
+        alerts.push(`Thu nhập ròng đang âm (${fmtUnit(netUnit)}) do Tiền tổng thấp hơn Vốn ban đầu (${fmtUnit(capUnit)}).`);
+      }
+
+      if (alerts.length) {
+        alertBox.textContent = "⚠ Cảnh báo: " + alerts.join(" ");
+        alertBox.classList.remove("hidden");
+      } else {
+        alertBox.classList.add("hidden");
+      }
+    }
+
+    async function submitIncomeReport(e) {
+      e.preventDefault();
+      const date = document.getElementById("incDateInput").value;
+      const location = document.getElementById("incLocSelect").value;
+      const staff = document.getElementById("incStaffSelect").value;
+      const totalUnit = Number(document.getElementById("incTotalInput").value || 0);
+      const transferUnit = Number(document.getElementById("incTransferInput").value || 0);
+      const capitalUnit = getCapUnit(location);
+      const note = document.getElementById("incNoteInput").value.trim();
+
+      const exists = appState.reports.some(r => r.date === date && r.location === location);
+      if (exists) {
+        const proceed = confirm(`Ngày ${date} tại điểm bán "${location}" đã có báo cáo Ca Sáng. Bạn có muốn gửi thêm không?`);
+        if (!proceed) return;
+      }
+
+      const reportRow = {
+        id: "bc_" + Date.now(),
+        date,
+        location,
+        staff,
+        totalUnit,
+        capitalUnit,
+        transferUnit,
+        approved: false,
+        note
+      };
+
+      appState.reports.unshift(reportRow);
+      persistState();
+      await sendSheetsPayload({ action: "add_income", ...reportRow });
+
+      document.getElementById("incTotalInput").value = "";
+      document.getElementById("incTransferInput").value = "0";
+      document.getElementById("incNoteInput").value = "";
+      updateLiveReportCalc();
+
+      const msg = document.getElementById("incSubmitMsg");
+      msg.textContent = `Đã gửi báo cáo Ca Sáng ngày ${date} tại điểm ${location}.`;
+      msg.classList.remove("hidden");
+      renderEverything();
+    }
+
+    // Nhân viên chỉ xem: Ngày, Điểm bán, Thu nhập ròng (đơn vị)
+    function renderStaffResultTables() {
+      const sFilter = document.getElementById("staffFilterSelect").value;
+      const schedBody = document.getElementById("staffScheduleTbody");
+
+      const regs = appState.registrations
+        .filter(r => !sFilter || r.staff === sFilter)
+        .sort((a, b) => a.date.localeCompare(b.date));
+
+      schedBody.innerHTML = regs.length ? regs.map(r => `
+        <tr>
+          <td class="py-2.5 px-3 font-semibold whitespace-nowrap">${r.date}</td>
+          <td class="py-2.5 px-3">${r.staff}</td>
+          <td class="py-2.5 px-3">${r.assignedLocation ? `<span class="font-bold text-red-800">${r.assignedLocation}</span>` : `<span class="text-amber-700 italic text-xs">Chờ phân chia</span>`}</td>
+          <td class="py-2.5 px-3 whitespace-nowrap">${r.assignedLocation ? `<span class="text-[11px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-semibold">Đã chia</span>` : `<span class="text-[11px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-semibold">Chờ</span>`}</td>
+        </tr>
+      `).join("") : `<tr><td colspan="4" class="py-4 text-center text-stone-400 text-xs">Chưa có ngày đăng ký</td></tr>`;
+
+      const lFilter = document.getElementById("staffIncomeLocFilter").value;
+      const incBody = document.getElementById("staffIncomeTbody");
+
+      const reps = appState.reports
+        .filter(r => !lFilter || r.location === lFilter)
+        .sort((a, b) => b.date.localeCompare(a.date));
+
+      incBody.innerHTML = reps.length ? reps.map(rep => {
+        const netUnit = Number(rep.totalUnit || 0) - Number(rep.capitalUnit || 0);
+        return `
+          <tr>
+            <td class="py-2.5 px-3 font-semibold whitespace-nowrap">${rep.date}</td>
+            <td class="py-2.5 px-3 font-bold text-stone-900">${rep.location}</td>
+            <td class="py-2.5 px-3 text-right font-extrabold text-red-800 whitespace-nowrap">${fmtUnit(netUnit)}</td>
+          </tr>
+        `;
+      }).join("") : `<tr><td colspan="3" class="py-4 text-center text-stone-400 text-xs">Chưa có báo cáo thu nhập</td></tr>`;
+    }
+
+    function renderManagerAll() {
+      if (!appState.isManager) return;
+
+      const dateFilter = document.getElementById("mgrAssignDateFilter").value;
+      const assignBody = document.getElementById("mgrAssignTbody");
+
+      const regs = appState.registrations
+        .filter(r => !dateFilter || r.date === dateFilter)
+        .sort((a, b) => a.date.localeCompare(b.date));
+
+      const baseOpts = `<option value="">-- Chọn điểm bán --</option>` +
+        appState.locations.map(l => `<option value="${l.name}">${l.name}</option>`).join("");
+
+      assignBody.innerHTML = regs.length ? regs.map(r => {
+        const opts = baseOpts.replace(`value="${r.assignedLocation}"`, `value="${r.assignedLocation}" selected`);
+        return `
+          <tr>
+            <td class="py-2.5 px-3 font-semibold whitespace-nowrap">${r.date}</td>
+            <td class="py-2.5 px-3 font-bold">${r.staff}</td>
+            <td class="py-2.5 px-3 text-xs text-stone-500">${r.note || "-"}</td>
+            <td class="py-2.5 px-3">
+              <select onchange="setAssignedLocation('${r.id}', this.value)" class="border border-stone-300 rounded-xl px-2.5 py-1.5 text-xs bg-white w-full max-w-[180px]">
+                ${opts}
+              </select>
+            </td>
+            <td class="py-2.5 px-3 text-center">
+              <button onclick="removeRegRow('${r.id}')" class="text-red-600 hover:underline text-xs font-semibold cursor-pointer">Xóa</button>
+            </td>
+          </tr>
+        `;
+      }).join("") : `<tr><td colspan="5" class="py-4 text-center text-stone-400 text-xs">Không có đăng ký nào</td></tr>`;
+
+      const repDateF = document.getElementById("mgrRepDateFilter").value;
+      const repLocF = document.getElementById("mgrRepLocFilter").value;
+      const repBody = document.getElementById("mgrReportsTbody");
+      const filteredReps = appState.reports.filter(r =>
+        (!repDateF || r.date === repDateF) && (!repLocF || r.location === repLocF)
+      );
+
+      repBody.innerHTML = filteredReps.length ? filteredReps.map(rep => {
+        const cash = Number(rep.totalUnit || 0) - Number(rep.transferUnit || 0);
+        const net = Number(rep.totalUnit || 0) - Number(rep.capitalUnit || 0);
+        return `
+          <tr>
+            <td class="py-2 px-2.5 font-medium whitespace-nowrap">${rep.date}</td>
+            <td class="py-2 px-2.5 font-bold">${rep.location}</td>
+            <td class="py-2 px-2.5">${rep.staff}</td>
+            <td class="py-2 px-2.5 text-right">${Number(rep.totalUnit).toLocaleString("vi-VN")}</td>
+            <td class="py-2 px-2.5 text-right text-amber-700">${Number(rep.capitalUnit).toLocaleString("vi-VN")}</td>
+            <td class="py-2 px-2.5 text-right">${Number(rep.transferUnit).toLocaleString("vi-VN")}</td>
+            <td class="py-2 px-2.5 text-right">${cash.toLocaleString("vi-VN")}</td>
+            <td class="py-2 px-2.5 text-right font-bold text-red-800">${net.toLocaleString("vi-VN")}</td>
+            <td class="py-2 px-2.5 text-center whitespace-nowrap">
+              <button onclick="toggleReportApproval('${rep.id}')" class="text-[11px] font-bold px-2.5 py-1 rounded-full cursor-pointer ${rep.approved ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}">
+                ${rep.approved ? "✓ Đã duyệt" : "Duyệt"}
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join("") : `<tr><td colspan="9" class="py-4 text-center text-stone-400 text-xs">Chưa có báo cáo phù hợp</td></tr>`;
+
+      const sumBody = document.getElementById("mgrSummaryTbody");
+      let tCa = 0, tTong = 0, tVon = 0, tCk = 0, tMat = 0, tRong = 0;
+
+      const summaryRows = appState.locations.map(loc => {
+        const ca = appState.registrations.filter(r => r.assignedLocation === loc.name).length;
+        const reps = appState.reports.filter(r => r.location === loc.name);
+        const tong = reps.reduce((a, b) => a + Number(b.totalUnit || 0), 0);
+        const von = reps.reduce((a, b) => a + Number(b.capitalUnit || 0), 0);
+        const ck = reps.reduce((a, b) => a + Number(b.transferUnit || 0), 0);
+        const mat = tong - ck;
+        const rong = tong - von;
+
+        tCa += ca; tTong += tong; tVon += von; tCk += ck; tMat += mat; tRong += rong;
+
+        return `
+          <tr>
+            <td class="py-2 px-3 font-bold whitespace-nowrap">${loc.name}</td>
+            <td class="py-2 px-2 text-right">${ca}</td>
+            <td class="py-2 px-2 text-right">${tong.toLocaleString("vi-VN")}</td>
+            <td class="py-2 px-2 text-right text-amber-700">${von.toLocaleString("vi-VN")}</td>
+            <td class="py-2 px-2 text-right">${ck.toLocaleString("vi-VN")}</td>
+            <td class="py-2 px-2 text-right">${mat.toLocaleString("vi-VN")}</td>
+            <td class="py-2 px-2 text-right font-extrabold text-red-800">${rong.toLocaleString("vi-VN")}</td>
+            <td class="py-2 px-3 text-right font-semibold whitespace-nowrap">${fmtVnd(rong)}</td>
+          </tr>
+        `;
+      }).join("");
+
+      sumBody.innerHTML = summaryRows + `
+        <tr class="bg-stone-100 font-extrabold">
+          <td class="py-2.5 px-3">TỔNG CỘNG</td>
+          <td class="py-2.5 px-2 text-right">${tCa}</td>
+          <td class="py-2.5 px-2 text-right">${tTong.toLocaleString("vi-VN")}</td>
+          <td class="py-2.5 px-2 text-right">${tVon.toLocaleString("vi-VN")}</td>
+          <td class="py-2.5 px-2 text-right">${tCk.toLocaleString("vi-VN")}</td>
+          <td class="py-2.5 px-2 text-right">${tMat.toLocaleString("vi-VN")}</td>
+          <td class="py-2.5 px-2 text-right text-red-900">${tRong.toLocaleString("vi-VN")}</td>
+          <td class="py-2.5 px-3 text-right whitespace-nowrap">${fmtVnd(tRong)}</td>
+        </tr>
+      `;
+
+      document.getElementById("capitalEditorRows").innerHTML = appState.locations.map(l => `
+        <div class="py-2 flex items-center justify-between gap-2">
+          <div>
+            <span class="font-bold text-stone-900">${l.name}</span>
+            <span class="text-xs text-stone-500 ml-1.5">(${fmtVnd(l.capitalUnit)})</span>
+          </div>
+          <div class="flex items-center gap-1">
+            <input type="number" min="0" value="${l.capitalUnit}" onchange="editLocationCapital('${l.id}', this.value)" class="w-24 border border-stone-300 rounded-lg px-2 py-1 text-xs text-right font-semibold" />
+            <span class="text-xs text-stone-500">đv</span>
+          </div>
+        </div>
+      `).join("");
+
+      document.getElementById("staffListChips").innerHTML = appState.staff.map(s => `
+        <span class="bg-stone-100 text-stone-800 text-xs font-semibold px-2.5 py-1 rounded-full">${s}</span>
+      `).join("");
+
+      document.getElementById("appsScriptUrlInput").value = appState.sheetsUrl || "";
+    }
+
+    async function setAssignedLocation(regId, locName) {
+      const target = appState.registrations.find(r => r.id === regId);
+      if (!target) return;
+      target.assignedLocation = locName;
+      persistState();
+      await sendSheetsPayload({ action: "assign_location", id: regId, assignedLocation: locName });
+      renderStaffResultTables();
+      renderManagerAll();
+    }
+
+    function removeRegRow(regId) {
+      appState.registrations = appState.registrations.filter(r => r.id !== regId);
+      persistState();
+      renderEverything();
+    }
+
+    function toggleReportApproval(repId) {
+      const rep = appState.reports.find(r => r.id === repId);
+      if (!rep) return;
+      rep.approved = !rep.approved;
+      persistState();
+      renderManagerAll();
+    }
+
+    function editLocationCapital(locId, val) {
+      const loc = appState.locations.find(l => l.id === locId);
+      if (!loc) return;
+      loc.capitalUnit = Number(val || 0);
+      persistState();
+      updateLiveReportCalc();
+      renderManagerAll();
+    }
+
+    function addNewEmployee() {
+      const inp = document.getElementById("newEmpNameInput");
+      const name = inp.value.trim();
+      if (!name || appState.staff.includes(name)) return;
+      appState.staff.push(name);
+      persistState();
+      inp.value = "";
+      refreshDropdowns();
+      renderManagerAll();
+    }
+
+    function saveNewManagerPin() {
+      const inp = document.getElementById("updatePinInput");
+      const p = inp.value.trim();
+      if (p.length < 4) {
+        alert("Mã PIN tối thiểu 4 ký tự.");
+        return;
+      }
+      appState.pin = p;
+      persistState();
+      inp.value = "";
+      alert("Đã cập nhật mã PIN Quản lý.");
+    }
+
+    function saveScriptUrlInput() {
+      appState.sheetsUrl = document.getElementById("appsScriptUrlInput").value.trim();
+      persistState();
+    }
+
+    async function syncPullSheets() {
+      if (!appState.sheetsUrl) {
+        alert("Vui lòng dán URL Web App Google Apps Script trước.");
+        return;
+      }
+      const note = document.getElementById("sheetsSyncNote");
+      note.textContent = "Đang tải dữ liệu từ Google Sheets...";
+      note.classList.remove("hidden");
+      try {
+        const res = await fetch(appState.sheetsUrl);
+        const data = await res.json();
+        if (data.ok) {
+          if (data.locations?.length) appState.locations = data.locations;
+          if (data.registrations) appState.registrations = data.registrations;
+          if (data.reports) appState.reports = data.reports;
+          persistState();
+          renderEverything();
+          note.textContent = "Đã đồng bộ dữ liệu mới nhất từ Google Sheets.";
+        }
+      } catch {
+        note.textContent = "Không tải được dữ liệu. Kiểm tra quyền truy cập Web App (Anyone).";
+      }
+    }
+
+    async function syncPushSheets() {
+      if (!appState.sheetsUrl) {
+        alert("Vui lòng dán URL Web App Google Apps Script trước.");
+        return;
+      }
+      const note = document.getElementById("sheetsSyncNote");
+      note.textContent = "Đang đẩy dữ liệu lên Google Sheets...";
+      note.classList.remove("hidden");
+      for (const r of appState.registrations) {
+        await sendSheetsPayload({ action: "add_registration", items: [r] });
+      }
+      for (const rep of appState.reports) {
+        await sendSheetsPayload({ action: "add_income", ...rep });
+      }
+      note.textContent = "Đã đẩy dữ liệu hiện tại lên Google Sheets.";
+    }
+
+    function copyShiftScheduleText() {
+      const assigned = appState.registrations
+        .filter(r => r.assignedLocation)
+        .sort((a, b) => a.date.localeCompare(b.date));
+
+      if (!assigned.length) {
+        alert("Chưa có ca nào được Quản lý phân chia điểm bán.");
+        return;
+      }
+
+      const grouped = {};
+      assigned.forEach(item => {
+        if (!grouped[item.date]) grouped[item.date] = [];
+        grouped[item.date].push(`${item.assignedLocation}: ${item.staff}`);
+      });
+
+      const msg = ["PHỐ HỘI AN COFFEE — LỊCH CA SÁNG", ""].concat(
+        Object.keys(grouped).map(d => `• ${d}: ${grouped[d].join(" | ")}`)
+      ).join("\n");
+
+      navigator.clipboard?.writeText(msg).then(() => {
+        alert("Đã sao chép lịch phân chia Ca Sáng.");
+      }).catch(() => {
+        prompt("Sao chép lịch Ca Sáng:", msg);
+      });
+    }
+
+    function exportJsonBackup() {
+      const blob = new Blob([JSON.stringify(appState, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `pho_hoi_an_coffee_backup_${todayISO()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importJsonBackup(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result));
+          if (parsed && Array.isArray(parsed.locations)) {
+            appState = { ...structuredClone(defaultState), ...parsed };
+            persistState();
+            renderEverything();
+            alert("Đã khôi phục dữ liệu từ file sao lưu.");
+          }
+        } catch {
+          alert("File sao lưu không hợp lệ.");
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function exportCsvFile() {
+      const rows = ["Loai,Ngay,NhanVien,DiaDiem,TienTong_DonVi,Von_DonVi,ChuyenKhoan_DonVi,ThuNhapRong_DonVi"];
+      appState.registrations.forEach(r => {
+        rows.push(`LichCaSang,${r.date},"${r.staff}","${r.assignedLocation || "Cho phan chia"}",0,0,0,0`);
+      });
+      appState.reports.forEach(rep => {
+        const net = Number(rep.totalUnit || 0) - Number(rep.capitalUnit || 0);
+        rows.push(`ThuNhapCaSang,${rep.date},"${rep.staff}","${rep.location}",${rep.totalUnit},${rep.capitalUnit},${rep.transferUnit},${net}`);
+      });
+      const blob = new Blob(["\uFEFF" + rows.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `pho_hoi_an_coffee_${todayISO()}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function handleHeaderRoleBtn() {
+      if (appState.isManager) {
+        lockManager();
+      } else {
+        openTab("manage");
+        document.getElementById("pinField").focus();
+      }
+    }
+
+    function unlockManager() {
+      const pin = document.getElementById("pinField").value.trim();
+      if (pin === appState.pin) {
+        appState.isManager = true;
+        persistState();
+        document.getElementById("pinFailText").classList.add("hidden");
+        document.getElementById("pinField").value = "";
+        syncRoleUI();
+        renderManagerAll();
+      } else {
+        document.getElementById("pinFailText").classList.remove("hidden");
+      }
+    }
+
+    function lockManager() {
+      appState.isManager = false;
+      persistState();
+      syncRoleUI();
+      openTab("work");
+    }
+
+    function syncRoleUI() {
+      const banner = document.getElementById("currentRoleBanner");
+      const btn = document.getElementById("headerRoleBtn");
+      const pinCard = document.getElementById("managerPinCard");
+      const dash = document.getElementById("managerDashboard");
+      const calcExtra = document.getElementById("managerCalcDetails");
+
+      if (appState.isManager) {
+        banner.textContent = "Quản lý: phân chia ngày làm, duyệt báo cáo & xem 14 điểm";
+        btn.textContent = "🔓 Quản lý";
+        btn.className = "shrink-0 bg-amber-300 hover:bg-amber-200 text-stone-950 font-extrabold text-xs px-3 py-2 rounded-xl shadow-xs transition cursor-pointer";
+        pinCard.classList.add("hidden");
+        dash.classList.remove("hidden");
+        calcExtra.classList.remove("hidden");
+      } else {
+        banner.textContent = "Nhân viên: xem Ngày, Điểm bán, Thu nhập ròng";
+        btn.textContent = "🔒 Quản lý";
+        btn.className = "shrink-0 bg-white text-red-800 hover:bg-red-50 font-bold text-xs px-3 py-2 rounded-xl shadow-xs transition cursor-pointer";
+        pinCard.classList.remove("hidden");
+        dash.classList.add("hidden");
+        calcExtra.classList.add("hidden");
+      }
+    }
+
+    function openTab(tabName) {
+      ["work", "report", "manage"].forEach(t => {
+        document.getElementById("panel-" + t).classList.toggle("hidden", t !== tabName);
+        document.getElementById("nav-" + t).classList.toggle("tab-pill-active", t === tabName);
+      });
+      if (tabName === "manage") {
+        syncRoleUI();
+        renderManagerAll();
+      }
+    }
+
+    function renderEverything() {
+      refreshDropdowns();
+      renderStaffResultTables();
+      renderManagerAll();
+    }
+
+    startRealTimeSync();
+    buildWeekDays();
+    syncRoleUI();
+    renderEverything();
   </script>
 </body>
 </html>
+""".replace("__LOGO_DATA_URI__", logo_data_uri)
+
+with open("pho_hoi_an_coffee_app/index.html", "w", encoding="utf-8") as f:
+    f.write(html_content)
+
+readme_text = """# PHỐ HỘI AN COFFEE — Web App Lịch Làm & Thu Nhập Ca Sáng
+
+- **Tên thương hiệu:** PHỐ HỘI AN COFFEE (kèm logo tròn đỏ trên header và màn hình khóa Quản lý).
+- **Thời gian tự động cập nhật:** Đồng hồ thời gian thực, ngày báo cáo và dải ngày Thứ 2 – Chủ Nhật tự động cập nhật theo ngày giờ thực tế trên thiết bị.
+- **Ca làm & Đơn vị tiền:** Chỉ có Ca Sáng, quy ước 1 đơn vị = 1.000đ, tự động trừ vốn ban đầu để tính Thu nhập ròng.
+- **14 điểm bán:** 29/3, 29/3 (1), 29/3 (2), LQC, VCC 1, QN, QN 1, MM, MM 1, MM 2, MM 3, CD, CD 1, TL.
+- **Phân quyền:** Nhân viên đăng ký ngày đi làm, nhập báo cáo Ca Sáng và xem Ngày – Điểm bán – Thu nhập ròng; Quản lý (PIN mặc định 1234) phân chia ngày làm, duyệt báo cáo, chỉnh vốn, copy lịch, sao lưu/khôi phục JSON, xuất CSV và đồng bộ Google Sheets.
+"""
+
+with open("pho_hoi_an_coffee_app/README.md", "w", encoding="utf-8") as f:
+    f.write(readme_text)
+
+zip_path = shutil.make_archive("Pho_Hoi_An_Coffee_WebApp", "zip", "pho_hoi_an_coffee_app")
+print("Generated zip:", zip_path, "size:", os.path.getsize(zip_path))
